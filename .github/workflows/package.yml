@@ -8,13 +8,13 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-      - name: Get version
-        shell: pwsh
-        run: |
-          echo "${{ github.ref_name }}"
+        with:
+          persist-credentials: false
       - name: Chose JDK 21
         uses: actions/setup-java@v4
         with:
@@ -24,15 +24,13 @@ jobs:
         run: |
           ./gradlew clean build
       - name: Publish
-        run: |
-          ./gradlew publish -Puser=${{ secrets.KITUIN_USERNAME }} -Ppwd=${{ secrets.KITUIN_PASSWORD }}
+        env:
+          KITUIN_USERNAME: ${{ secrets.KITUIN_USERNAME }}
+          KITUIN_PASSWORD: ${{ secrets.KITUIN_PASSWORD }}
+        run: ./gradlew publish
 
       - name: Create GitHub release
-        uses: marvinpinto/action-automatic-releases@latest
-        with:
-          repo_token: "${{ secrets.TOKEN }}"
-          # automatic_release_tag: ${{ github.ref_name }}
-          title: ${{ github.ref_name }}
-          prerelease: false
-          files: |
-            build/libs/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: gh release create "$GITHUB_REF_NAME" build/libs/*.jar --verify-tag --title "$GITHUB_REF_NAME" --notes-from-tag

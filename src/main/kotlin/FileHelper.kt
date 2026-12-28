@@ -9,6 +9,8 @@ import java.io.File
 import java.nio.file.Path
 import kotlin.io.path.*
 
+private const val HEADER_LINES = 4
+
 class FileHelper(
     val projectPath: String,
     val worker: IFileCopyWorker,
@@ -131,14 +133,10 @@ class FileHelper(
      * @param targetFile 目标文件对象。
      * @return 如果目标文件是ONEWAY，则返回true；否则返回false。
      */
-    private fun checkTargetOneWay(targetFile: File): Boolean {
-        targetFile.bufferedReader().use { reader ->
-            var line: String?
-            if (reader.readLine().also { line = it } != null) {
-                if (hasKey(line!!.trimStart(), Keys.ONEWAY, true)) return true
-            }
+    private fun checkTargetOneWay(targetFile: File): Boolean = targetFile.useLines { lines ->
+        lines.take(HEADER_LINES).any { line ->
+            hasKey(line.trimStart(), Keys.ONEWAY, unknownComment = true)
         }
-        return false
     }
 
     /**
@@ -162,6 +160,7 @@ class FileHelper(
         commentMode: CommentMode = CommentMode(),
     ) {
         val targetFile = targetFilePath.toFile()
+        if (!forward && checkTargetOneWay(targetFile)) return
         // 正向, 图片
         if (sourceFile.isWhite() && forward) {
             val content = sourceFile.readBytes()
@@ -171,8 +170,6 @@ class FileHelper(
         }
         val lines = sourceFile.readLines()
         val map = createMap(folderName, if (forward) targetFilePath else sourceFile.toPath(), loader)
-        // 反向时检测是否是ONEWAY
-        if (!forward && checkTargetOneWay(targetFile)) return
         val lineCtx = LineCtx(targetFile, map, forward, commentMode = commentMode)
         val newLines = extracted(lines, lineCtx, sourceFile)
         if (newLines.isNullOrEmpty()) return
@@ -242,7 +239,7 @@ class FileHelper(
             if (prefix == null) prefix = isComment(trimmedLine)
             if (prefix != null) {
                 val lineContent = trimmedLine.removePrefix(prefix).trimStart()
-                if (i <= 3) {
+                if (i < HEADER_LINES) {
                     processHeader(lineContent, lineCtx)
                     if (lineCtx.header) return null
                 }

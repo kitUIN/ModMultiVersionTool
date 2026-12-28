@@ -15,8 +15,15 @@ class LineHelper {
 
         @JvmStatic
         fun hasKey(line: String, key: Keys, unknownComment: Boolean = false): Boolean {
-            if (key == Keys.END_IF || key == Keys.ELSE || key == Keys.PRINT || key == Keys.ONEWAY) return line.startsWith(key.value)
-            return line.startsWith(key.value + " ")
+            val content = if (unknownComment) {
+                val prefix = isComment(line) ?: return false
+                line.removePrefix(prefix).trimStart()
+            } else line
+            return when (key) {
+                Keys.ONEWAY -> content.takeWhile { !it.isWhitespace() } == key.value
+                Keys.END_IF, Keys.ELSE, Keys.PRINT -> content.startsWith(key.value)
+                else -> content.startsWith(key.value + " ")
+            }
         }
 
         @JvmStatic
